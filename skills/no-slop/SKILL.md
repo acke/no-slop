@@ -23,8 +23,8 @@ Slop is putting less effort into something than you ask the reader to spend unde
 
 ## When something gets flagged
 
-Keep a short log of slop feedback you receive (date, where, what, theme). A theme that appears twice gets a guard (hook, lint, template line), not a promise to be careful. Anything a tool can catch, let it catch.
+Keep a short log of slop feedback you receive (date, where, what, theme); `/no-slop:log` does it. A theme that appears twice gets a guard (hook, lint, template line), not a promise to be careful. Anything a tool can catch, let it catch.
 
 ## When you receive slop
 
-Say so, kindly, and ask the sender to review it first. Most people have needed that note.
+Say so, kindly, and ask the sender to review it first. Most people have needed that note. `/no-slop:reply-to-slop` drafts it.

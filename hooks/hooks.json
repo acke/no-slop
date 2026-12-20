@@ -30,6 +30,18 @@
         ]
       }
     ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/intent-nudge.sh\"",
+            "timeout": 5,
+            "statusMessage": "Slop check"
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
