@@ -1,0 +1,46 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__.*__(slack_send_message|slack_schedule_message|slack_create_canvas|slack_update_canvas|save_comment|save_document|save_status_update|addOrEditJiraIssueComment|createConfluenceContent|updateConfluenceContent|update_doc|send_message|reply|forward|create_draft|submit_diff_review)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/slop-gate.sh\"",
+            "timeout": 5,
+            "statusMessage": "Slop check"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/slop-gate.sh\"",
+            "timeout": 5,
+            "statusMessage": "Slop check"
+          },
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/pr-size-nudge.sh\"",
+            "timeout": 10,
+            "statusMessage": "PR size check"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/stop-slop-check.py\"",
+            "timeout": 10,
+            "statusMessage": "Slop check..."
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "no-slop",
+  "owner": {
+    "name": "acke"
+  },
+  "plugins": [
+    {
+      "name": "no-slop",
+      "source": "./",
+      "description": "Advisory guards against sending colleagues AI slop.",
+      "author": {
+        "name": "acke"
+      }
+    }
+  ],
+  "description": "Advisory guards against sending colleagues AI slop."
+}

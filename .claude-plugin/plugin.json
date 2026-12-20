@@ -1,0 +1,17 @@
+{
+  "name": "no-slop",
+  "version": "0.1.0",
+  "description": "Advisory guards against sending colleagues AI slop: outbound-write checklist, PR size nudge, Stop-time check for unverified claims and long replies.",
+  "homepage": "https://github.com/acke/no-slop",
+  "repository": "https://github.com/acke/no-slop",
+  "license": "MIT",
+  "keywords": [
+    "slop",
+    "review",
+    "hooks",
+    "quality"
+  ],
+  "author": {
+    "name": "acke"
+  }
+}
