@@ -73,6 +73,58 @@ gate_run quiet "$(slack 'Meeting notes: we shipped the export.')"
 refuse "quiet level keeps only the base checklist -> no rule" "naming the model that generated the text"
 expect "quiet level -> base checklist still shows" "Point in the first line"
 
+# What counts as naming the model ---------------------------------------------
+
+# mcp <tool_input json> -> Slack send with exactly that tool_input
+mcp() { jq -cn --argjson i "$1" '{tool_name:"mcp__test__slack_send_message",tool_input:$i}'; }
+# comment <body> <description> -> Bash gh pr comment
+comment() {
+  jq -cn --arg c "gh pr comment 1 --body '$1'" --arg d "$2" \
+    '{tool_name:"Bash",tool_input:{command:$c,description:$d}}'
+}
+advised="The user's attribution rule:"
+advises() { gate_run normal "$2"; expect "advice: $1" "$advised"; }
+accepts() { gate_run normal "$2"; refuse "accepted: $1" "$advised"; }
+
+advises "auto, digit in the Bash description" "$(comment 'Drafted with auto' 'Comment on PR 1')"
+advises "Sonnet, digit in channel_id" "$(mcp '{"message":"Drafted with Sonnet","channel_id":"C0123ABC"}')"
+advises "auto, digit in thread_ts" "$(mcp '{"message":"Drafted with auto","thread_ts":"1700000000.1234"}')"
+advises "auto, then a count" "$(slack 'Drafted with auto, 3 passes')"
+advises "tool name with a version" "$(slack 'Drafted with Claude Code 2.1')"
+advises "not a label at all" "$(slack 'We drafted with the team of 4')"
+advises "model and version in separate fields" "$(mcp '{"subject":"Drafted with Claude","message":"5 things"}')"
+
+accepts "Claude Opus 5.6" "$(slack 'Shipped. (Drafted with Claude Opus 5.6.)')"
+accepts "GPT-5" "$(slack 'Shipped. (Drafted with GPT-5.)')"
+accepts "claude-opus-4-5" "$(slack 'Shipped. (Drafted with claude-opus-4-5.)')"
+accepts "gemini-2.5 in a Gmail htmlBody" "$(mcp '{"htmlBody":"<p>(Drafted with gemini-2.5.)</p>"}')"
+accepts "nested Docs insertText" "$(mcp '{"requests":[{"insertText":{"text":"(Drafted with GPT-5.)"}}]}')"
+accepts "exact fallback" "$(slack 'Shipped. (Drafted with AI; exact model unavailable.)')"
+accepts "label in a gh comment body" "$(comment 'Done. (Drafted with Claude Opus 5.6.)' 'Comment on the PR')"
+
+# One source for the wording ---------------------------------------------------
+
+gate_run normal "$(slack 'Shipped.')"
+expect "rule has the label form" "(Drafted with <actual model name>.)"
+expect "rule has the fallback form" "(Drafted with AI; exact model unavailable.)"
+expect "rule is complete" "before any send."
+gate_run quiet "$(slack 'Shipped.')"
+expect "checklist points to the wording" "$root/AGENTS-snippet.md"
+
+# shellcheck disable=SC2016 # the literal variable is what the skill must contain
+if grep -Fq '${CLAUDE_PLUGIN_ROOT}/AGENTS-snippet.md' "$root/skills/no-slop/SKILL.md"; then
+  pass=$((pass + 1)); echo "ok   skill points to the snippet"
+else
+  fail=$((fail + 1)); echo "FAIL skill points to the snippet"
+fi
+
+tmp=$(mktemp -d)
+printf '%s\n' '- Agent-drafted text going out under my name:' '  wrapped second line' 'lazy third line.' '- Next bullet.' >"$tmp/AGENTS-snippet.md"
+out=$(printf '%s' "$(slack 'Shipped.')" | env CLAUDE_PLUGIN_ROOT="$tmp" SLOP_GUARD=on SLOP_LEVEL=normal bash "$gate")
+expect "wrapped bullet is read whole" "under my name: wrapped second line lazy third line."
+refuse "wrapped bullet stops at the next one" "Next bullet"
+rm -r "$tmp"
+
 # Existing behaviour unchanged -----------------------------------------------
 
 out=$(printf '%s' "$(slack 'Hi.')" | env CLAUDE_PLUGIN_ROOT="$root" SLOP_GUARD=off bash "$gate")
