@@ -29,6 +29,23 @@ esac
 if [ "$level" != quiet ]; then
   text=$(printf '%s' "$input" | jq -r '[.tool_input | .. | strings] | join(" ")')
 
+  # Model-name attribution. One source for the wording: the rule bullet in
+  # AGENTS-snippet.md, read here at run time, so the snippet and this hook
+  # cannot drift apart. If the snippet is missing, the base checklist item
+  # above still covers disclosure. Advisory only.
+  snippet="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}/AGENTS-snippet.md"
+  rule=$(grep -E '^- Agent-drafted text' "$snippet" 2>/dev/null | head -n 1 | sed 's/^- //')
+  if [ -n "$rule" ]; then
+    # A compliant label names the model itself: model names carry a version
+    # digit (gpt-5, claude-opus-4-5, gemini-2.5), or the label is the rule's
+    # own "unavailable" fallback. "auto", a tool name or a bare "AI" is not,
+    # so the advice still shows for those.
+    if ! printf '%s' "$text" | grep -Eiq 'drafted with [^.)]*[0-9]' \
+      && ! printf '%s' "$text" | grep -Eiq 'drafted with AI[;,]? *exact model unavailable'; then
+      msg="$msg The user's attribution rule: $rule"
+    fi
+  fi
+
   words=$(printf '%s' "$text" | wc -w | tr -d ' ')
   max=${SLOP_MSG_WORDS:-250}
   [ "$words" -gt "$max" ] && msg="$msg This text is about $words words (limit $max). The reader pays for each one; cut to what they need."
