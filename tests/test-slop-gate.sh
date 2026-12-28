@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016 # jq programs, backticks and ${...} are meant literally
 # Tests for the outbound slop gate (scripts/slop-gate.sh), focused on the
 # model-name attribution rule. Run from anywhere:
 #   bash tests/test-slop-gate.sh
@@ -111,7 +112,6 @@ expect "rule is complete" "before any send."
 gate_run quiet "$(slack 'Shipped.')"
 expect "checklist points to the wording" "$root/AGENTS-snippet.md"
 
-# shellcheck disable=SC2016 # the literal variable is what the skill must contain
 if grep -Fq '${CLAUDE_PLUGIN_ROOT}/AGENTS-snippet.md' "$root/skills/no-slop/SKILL.md"; then
   pass=$((pass + 1)); echo "ok   skill points to the snippet"
 else
@@ -124,6 +124,56 @@ out=$(printf '%s' "$(slack 'Shipped.')" | env CLAUDE_PLUGIN_ROOT="$tmp" SLOP_GUA
 expect "wrapped bullet is read whole" "under my name: wrapped second line lazy third line."
 refuse "wrapped bullet stops at the next one" "Next bullet"
 rm -r "$tmp"
+
+# Model names people actually write ------------------------------------------
+
+for name in '`claude-opus-4-5`' accounts/fireworks/models/glm-5p3 anthropic/claude-sonnet-4-5 \
+  DeepSeek-V3 'DeepSeek R1' 'Kimi K2.5' 'Gemini Pro 3' 'Mistral Large 3' ChatGPT-5 gpt-oss \
+  'Claude Mythos' codex-mini-latest GPT-5.1-Codex o3; do
+  accepts "$name" "$(mcp "$(jq -cn --arg t "Shipped. (Drafted with $name.)" '{message:$t}')")"
+done
+for name in Codex 'Codex CLI 0.5' claude-code 'a team of 4'; do
+  advises "$name" "$(slack "Drafted with $name")"
+done
+
+# Every MCP tool in hooks.json, in its own payload shape ----------------------
+
+long="lines of code $(printf 'word %.0s' $(seq 1 300))"
+
+payload() { # payload <tool name> -> tool_input with $long where the text goes
+  local shape
+  case $1 in
+    slack_send_message) shape='{channel_id:"C0123ABC",message:$t,thread_ts:"1700000000.1234"}' ;;
+    slack_schedule_message) shape='{channel_id:"C0123ABC",message:$t,post_at:1800000000}' ;;
+    slack_create_canvas) shape='{title:"Notes",content:$t}' ;;
+    slack_update_canvas) shape='{canvas_id:"F0123ABC",sections:[{edit_type:"append",section_id:"s1",content:$t}]}' ;;
+    save_comment) shape='{issueId:"ABC-1",body:$t}' ;;
+    save_document) shape='{title:"Notes",content:$t}' ;;
+    save_status_update) shape='{type:"project",project:"P",body:$t}' ;;
+    addOrEditJiraIssueComment) shape='{cloudId:"c1",issueIdOrKey:"ABC-1",commentBody:$t}' ;;
+    createConfluenceContent) shape='{cloudId:"c1",parent:{spaceId:"1"},contentType:"page",title:"Notes",body:{format:"html",value:$t}}' ;;
+    updateConfluenceContent) shape='{cloudId:"c1",contentId:"1",edits:[{name:"replaceNode",localId:"a1",value:$t}]}' ;;
+    update_doc) shape='{documentId:"d1",requests:[{insertText:{location:{index:1},text:$t}}]}' ;;
+    send_message | create_draft) shape='{to:["a@example.com"],subject:"Notes",body:$t}' ;;
+    reply) shape='{messageId:"m1",htmlBody:$t}' ;;
+    forward) shape='{messageId:"m1",to:["a@example.com"],forwardText:$t}' ;;
+    submit_diff_review) shape='{comments:[{path:"a.sh",line:1,body:$t}]}' ;;
+    *) return 1 ;;
+  esac
+  jq -cn --arg name "mcp__test__$1" --arg t "$long" "{tool_name:\$name,tool_input:$shape}"
+}
+
+tools=$(jq -r '.hooks.PreToolUse[].matcher | select(startswith("mcp__")) | capture("__\\((?<t>[^)]+)\\)").t' "$root/hooks/hooks.json" | tr '|' ' ')
+[ -n "$tools" ] || { echo "FAIL: no tools read from hooks.json"; exit 1; }
+for tool in $tools; do
+  if ! json=$(payload "$tool"); then
+    fail=$((fail + 1)); echo "FAIL tool: $tool has no payload in this test"; continue
+  fi
+  words=$(printf '%s' "$json" | jq -r '[.tool_input | .. | strings] | join(" ")' | wc -w | tr -d ' ')
+  gate_run normal "$json"
+  expect "tool: $tool word count" "about $words words"
+  expect "tool: $tool volume" "It cites volume"
+done
 
 # Existing behaviour unchanged -----------------------------------------------
 

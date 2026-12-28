@@ -30,13 +30,13 @@ case "$tool" in
 esac
 
 if [ "$level" != quiet ]; then
-  # Only what gets sent: ids, timestamps and the Bash description hold digits.
+  # Every string, so no connector's text field is missed. One per line, so the
+  # model check cannot join a label to a digit in the next field. For Bash only
+  # the command: its description is not sent.
   if [ "$tool" = Bash ]; then
     text=$cmd
   else
-    text=$(printf '%s' "$input" | jq -r '.tool_input | .. | objects | to_entries[]
-      | select(.key | test("^(text|message|body|htmlBody|content|commentBody|replaceText|subject|title)$"))
-      | .value | strings')
+    text=$(printf '%s' "$input" | jq -r '.tool_input | .. | strings')
   fi
 
   # The whole bullet, including wrapped lines.
@@ -44,10 +44,14 @@ if [ "$level" != quiet ]; then
               found && (/^$/ || /^#/) { exit }
               found { sub(/^- /, ""); sub(/^[ \t]+/, ""); printf "%s%s", sep, $0; sep = " " }' "$snippet" 2>/dev/null)
   if [ -n "$rule" ]; then
-    # Looks for a model family with its version right after it, or the fallback.
-    # An unlisted model gets the reminder again, which beats missing "auto".
-    family='(claude|opus|sonnet|haiku|fable|gpt|gemini|llama|mistral|qwen|deepseek|kimi|glm|grok)'
-    if ! printf '%s' "$text" | grep -Eiq "drafted with ((${family}[ -]?){1,3}[0-9]|o[0-9])" \
+    # A model family with its version, or a model named without one, after
+    # optional quoting and a provider path. An unlisted model gets the reminder
+    # again, which beats missing "auto".
+    family='(claude|opus|sonnet|haiku|fable|mythos|chatgpt|gpt|gemini|llama|mistral|qwen|deepseek|kimi|glm|grok)'
+    qualifier='(claude|opus|sonnet|haiku|fable|pro|flash|large|medium|small|mini)'
+    versioned="((anthropic|openai|google) )?${family}([ -]?${qualifier})*[ -]?[a-z]?[0-9]"
+    unversioned='o[0-9]|(claude[ -])?mythos|gpt-oss|codex-[a-z0-9]'
+    if ! printf '%s' "$text" | grep -Eiq "drafted with [^a-z0-9]{0,3}([a-z0-9._-]+/)*(${versioned}|${unversioned})" \
       && ! printf '%s' "$text" | grep -Eiq 'drafted with AI; exact model unavailable'; then
       msg="$msg The user's attribution rule: $rule"
     fi

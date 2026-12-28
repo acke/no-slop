@@ -62,8 +62,8 @@ A change to the plugin needs a new `version` in `.claude-plugin/plugin.json`, or
 - The checks are heuristics. A reply can be long and fine, or short and slop. The hooks only make you look.
 - The `gh` match is on command text, so a commit message that contains "gh pr create" triggers the checklist. It's harmless.
 - Marker and metric patterns are English and code-comment conventions. They miss other wording.
-- The model-attribution check matches `Drafted with` followed directly by claude, opus, sonnet, haiku, fable, gpt, gemini, llama, mistral, qwen, deepseek, kimi, glm, grok or o and a version number, or the exact fallback. Anything else, such as `Drafted with Sonnet.` or an unlisted model, gets the reminder again. It can't tell whether the name is true.
-- The attribution, length and volume checks read the command for `gh`, and for other tools only the fields `text`, `message`, `body`, `htmlBody`, `content`, `commentBody`, `replaceText`, `subject` and `title`. Text in any other field isn't counted.
+- The model-attribution check looks for `Drafted with` followed by a known model: claude, opus, sonnet, haiku, fable, mythos, gpt, chatgpt, gemini, llama, mistral, qwen, deepseek, kimi, glm or grok with a version number, or o1-style, gpt-oss, Claude Mythos or a `codex-` name, or the exact fallback. Backticks and a provider path are fine. Anything else, such as `Drafted with Sonnet.` or an unlisted model, gets the reminder again. It can't tell whether the name is true.
+- The attribution, length and volume checks read the command for `gh`, and every string in the tool input for other tools, so ids add a few words to the count.
 - Pressure to ship more, faster is a cause of slop that no hook fixes. That's a team conversation.
 - Reviewing your own output is still your job. Hooks nudge; they don't replace reading.
 
