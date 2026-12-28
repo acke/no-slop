@@ -18,6 +18,7 @@ Requires `jq`, `git` and `python3` on PATH.
 | Guard | Fires on | Does |
 |---|---|---|
 | Outbound checklist | Slack, mail, Linear, Jira, Confluence and Google Docs writes; `gh pr create\|comment\|review`, `gh issue create\|comment` | Reminds Claude: point first, claims verified or labelled, shorter than needed, say when an agent drafted it, you saw the exact text. Slack sends are steered to drafts. |
+| Model attribution | Same (normal level and up) | Agent-drafted text going out under the user's name gets a `(Drafted with <actual model name>.)` line: the model that generated the text, never the tool name or `auto`; `(Drafted with AI; exact model unavailable.)` if the model isn't knowable. The reminder is skipped when the sent text has `Drafted with` followed by a listed model family and its version, or the fallback (see [Limits](#limits)). The hook reads the rule from [AGENTS-snippet.md](AGENTS-snippet.md) and the skill points to it. |
 | Length and volume | Same | Names the word count when text is over 250 words. Flags volume metrics (lines of code, tokens, PRs merged, agents running) and asks what shipped and who it helps. |
 | Duplicate pages | New Confluence page, Slack canvas, Linear document | Search for an existing page first and update it. |
 | Review ownership | `gh pr create` | List what you read yourself, and what only an agent or tool checked. |
@@ -36,7 +37,7 @@ Environment variables:
 | Variable | Default | Effect |
 |---|---|---|
 | `SLOP_GUARD` | `on` | `off` disables every hook |
-| `SLOP_LEVEL` | `normal` | `quiet`: base checklist, size check and Stop check only. `normal`: adds word count, volume, duplicate-page, review, workaround and additions checks. `strict`: adds the intent-first nudge |
+| `SLOP_LEVEL` | `normal` | `quiet`: base checklist, size check and Stop check only. `normal`: adds word count, volume, model-attribution, duplicate-page, review, workaround and additions checks. `strict`: adds the intent-first nudge |
 | `SLOP_PR_LINES` | `400` | Changed lines before the PR size warning |
 | `SLOP_PR_FILES` | `15` | Changed files before the PR size warning |
 | `SLOP_MSG_WORDS` | `250` | Words in an outbound message before the length warning |
@@ -50,13 +51,19 @@ The MCP matcher in `hooks/hooks.json` lists tool-name suffixes such as `slack_se
 
 ## Other tools
 
-Hooks work in Claude Code only. For Codex or other agents, paste [AGENTS-snippet.md](AGENTS-snippet.md) into your `AGENTS.md`.
+Hooks work in Claude Code only. For Codex or other agents, paste [AGENTS-snippet.md](AGENTS-snippet.md) into your `AGENTS.md`. The attribution rule's wording lives in the snippet, where the hook and the skill get it. A copy you paste elsewhere doesn't update itself.
+
+## Changing the plugin
+
+A change to the plugin needs a new `version` in `.claude-plugin/plugin.json`, or people who have it installed never get the change.
 
 ## Limits
 
 - The checks are heuristics. A reply can be long and fine, or short and slop. The hooks only make you look.
 - The `gh` match is on command text, so a commit message that contains "gh pr create" triggers the checklist. It's harmless.
 - Marker and metric patterns are English and code-comment conventions. They miss other wording.
+- The model-attribution check looks for `Drafted with` followed by a known model: claude, opus, sonnet, haiku, fable, mythos, gpt, chatgpt, gemini, llama, mistral, qwen, deepseek, kimi, glm or grok with a version number, or o1-style, gpt-oss, Claude Mythos or a `codex-` name, or the exact fallback. Backticks and a provider path are fine. Anything else, such as `Drafted with Sonnet.` or an unlisted model, gets the reminder again. It can't tell whether the name is true.
+- The attribution, length and volume checks read the command for `gh`, and every string in the tool input for other tools, so ids add a few words to the count.
 - Pressure to ship more, faster is a cause of slop that no hook fixes. That's a team conversation.
 - Reviewing your own output is still your job. Hooks nudge; they don't replace reading.
 

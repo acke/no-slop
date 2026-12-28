@@ -19,7 +19,10 @@ if [ "$tool" = Bash ]; then
   printf '%s' "$cmd" | grep -Eq '(^|[;&|(]|[[:space:]])gh[[:space:]]+(pr|issue)[[:space:]]+(create|comment|review)([[:space:]]|$)' || exit 0
 fi
 
-msg='Slop check before this goes to a colleague. (1) Point in the first line? (2) Every number, link, quote and claim verified this session, or labelled unverified? (3) Shorter than the reader needs? Cut what they would skip. (4) Agent-drafted? Say so in one line unless the user says otherwise. (5) Did the user see this exact text? If not, show it first. Fix gaps, do not just mention them.'
+# One source for the attribution wording: the rule bullet in AGENTS-snippet.md.
+snippet="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}/AGENTS-snippet.md"
+
+msg="Slop check before this goes to a colleague. (1) Point in the first line? (2) Every number, link, quote and claim verified this session, or labelled unverified? (3) Shorter than the reader needs? Cut what they would skip. (4) Agent-drafted? Add a line naming the model, unless the user says otherwise; wording in $snippet. (5) Did the user see this exact text? If not, show it first. Fix gaps, do not just mention them."
 
 case "$tool" in
   *__slack_send_message|*__slack_schedule_message)
@@ -27,7 +30,32 @@ case "$tool" in
 esac
 
 if [ "$level" != quiet ]; then
-  text=$(printf '%s' "$input" | jq -r '[.tool_input | .. | strings] | join(" ")')
+  # Every string, so no connector's text field is missed. One per line, so the
+  # model check cannot join a label to a digit in the next field. For Bash only
+  # the command: its description is not sent.
+  if [ "$tool" = Bash ]; then
+    text=$cmd
+  else
+    text=$(printf '%s' "$input" | jq -r '.tool_input | .. | strings')
+  fi
+
+  # The whole bullet, including wrapped lines.
+  rule=$(awk '/^- / { if (found) exit; found = /^- Agent-drafted text/ }
+              found && (/^$/ || /^#/) { exit }
+              found { sub(/^- /, ""); sub(/^[ \t]+/, ""); printf "%s%s", sep, $0; sep = " " }' "$snippet" 2>/dev/null)
+  if [ -n "$rule" ]; then
+    # A model family with its version, or a model named without one, after
+    # optional quoting and a provider path. An unlisted model gets the reminder
+    # again, which beats missing "auto".
+    family='(claude|opus|sonnet|haiku|fable|mythos|chatgpt|gpt|gemini|llama|mistral|qwen|deepseek|kimi|glm|grok)'
+    qualifier='(claude|opus|sonnet|haiku|fable|pro|flash|large|medium|small|mini)'
+    versioned="((anthropic|openai|google) )?${family}([ -]?${qualifier})*[ -]?[a-z]?[0-9]"
+    unversioned='o[0-9]|(claude[ -])?mythos|gpt-oss|codex-[a-z0-9]'
+    if ! printf '%s' "$text" | grep -Eiq "drafted with [^a-z0-9]{0,3}([a-z0-9._-]+/)*(${versioned}|${unversioned})" \
+      && ! printf '%s' "$text" | grep -Eiq 'drafted with AI; exact model unavailable'; then
+      msg="$msg The user's attribution rule: $rule"
+    fi
+  fi
 
   words=$(printf '%s' "$text" | wc -w | tr -d ' ')
   max=${SLOP_MSG_WORDS:-250}

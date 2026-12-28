@@ -17,7 +17,7 @@ Slop is putting less effort into something than you ask the reader to spend unde
 1. **Point first.** The reader gets the conclusion or the ask in line one.
 2. **Smallest thing.** Cut what the reader would skip. Prefer deleting to adding.
 3. **Verified or labelled.** Every number, link, quote, API behavior and "it works" was checked in this session, or is marked unverified. Say what you ran and what you didn't.
-4. **Owned.** The user read the exact text. If an agent drafted it and it goes out under the user's name, add one line saying so, unless the user says otherwise.
+4. **Owned.** The user read the exact text. If an agent drafted it and it goes out under the user's name, add the attribution line, unless the user says otherwise. It names the model: follow the "Agent-drafted text" rule in `${CLAUDE_PLUGIN_ROOT}/AGENTS-snippet.md`.
 5. **Right size.** A diff over a few hundred lines or 15 files: propose stacked PRs, one logical change each.
 6. **Outcomes, not volume.** Say what shipped and who it helps, not lines, PRs, tokens or agents.
 

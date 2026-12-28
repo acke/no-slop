@@ -1,6 +1,6 @@
 {
   "name": "no-slop",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Advisory guards against sending colleagues AI slop, based on slopmanifesto.com: outbound-write checklist, PR size and workaround checks, Stop-time check, intent-first nudge, plus /no-slop:log and /no-slop:reply-to-slop.",
   "homepage": "https://github.com/acke/no-slop",
   "repository": "https://github.com/acke/no-slop",
